@@ -1,0 +1,19 @@
+# Environment files
+.env
+
+# Data directories (if using bind mounts)
+data/
+
+# Old naming (legacy)
+forgejo-data/
+postgres-data/
+runner-data/
+
+# Certificate storage
+acme.json
+
+# Backup files
+*.sql
+*.sql.gz
+*.tar.gz
+backup-*
