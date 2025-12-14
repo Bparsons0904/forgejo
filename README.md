@@ -7,17 +7,7 @@ Self-hosted Git service using Forgejo with Traefik reverse proxy and PostgreSQL 
 - Docker and Docker Compose installed
 - Traefik reverse proxy running with external `traefik` network
 - DNS record pointing to your server
-
-## Volume Strategy
-
-This setup supports two approaches for data persistence:
-
-1. **Named Volumes** (`docker-compose.yml`) - Docker-managed volumes
-2. **Bind Mounts** (`docker-compose.bind-mounts.yml`) - Local `./data/` directory
-
-**For Borg backups:** Use bind mounts for simpler backup/restore workflows.
-
-See [VOLUMES.md](VOLUMES.md) for detailed comparison and migration guides.
+- Borg backup configured for Docker volume backups
 
 ## Quick Start
 
@@ -103,13 +93,24 @@ docker compose down
 ```
 
 ### Backup:
+
+This service uses Docker named volumes for data persistence. Backups are handled via Borg, which is configured to backup Docker volumes.
+
+The following volumes are backed up:
+- `forgejo_data` - Forgejo repositories and configuration
+- `postgres_data` - PostgreSQL database
+- `runner_data` - Runner configuration and cache
+
+Manual backup commands (if needed):
 ```bash
-# Backup database
+# Backup database to SQL file
 docker compose exec db pg_dump -U forgejo forgejo > backup.sql
 
-# Backup Forgejo data
-docker compose exec forgejo tar czf /data/backup.tar.gz /data
-docker cp forgejo:/data/backup.tar.gz ./forgejo-backup.tar.gz
+# Backup Forgejo data volume
+docker run --rm \
+  -v forgejo_data:/data \
+  -v $(pwd):/backup \
+  alpine tar czf /backup/forgejo-data-$(date +%Y%m%d).tar.gz /data
 ```
 
 ## Forgejo Actions Runner

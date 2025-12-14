@@ -22,11 +22,10 @@ Self-hosted Git service using Forgejo (community fork of Gitea) with PostgreSQL 
 
 ### File Structure
 - `docker-compose.yml`: Service orchestration with named volumes
-- `docker-compose.bind-mounts.yml`: Alternative using bind mounts (recommended for Borg backups)
+- `docker-compose.bind-mounts.yml`: Alternative configuration (not used - kept for reference)
 - `.env`: Environment variables (gitignored, create from .env.example)
 - `.env.example`: Template for environment configuration
 - `README.md`: User-facing documentation and setup instructions
-- `VOLUMES.md`: Detailed volume strategy and backup documentation
 
 ## Common Commands
 
@@ -184,66 +183,40 @@ Both services have health checks configured:
 
 ## Volume Strategy
 
-Two approaches are available:
+This deployment uses Docker named volumes for data persistence:
+- `forgejo_data` - Forgejo repositories and configuration
+- `postgres_data` - PostgreSQL database
+- `runner_data` - Runner configuration and cache
 
-### Named Volumes (default)
-- Data stored in Docker-managed volumes
-- Matches waugzee deployment pattern
-- Use `docker-compose.yml`
-
-### Bind Mounts (recommended for Borg)
-- Data stored in `./data/` directory
-- Easier for Borg backups (no Docker commands needed)
-- Simpler restore process
-- Use `docker-compose.bind-mounts.yml`
-
-**For Borg backups:** Use bind mounts by running:
-```bash
-docker compose -f docker-compose.bind-mounts.yml up -d
-```
-
-Then configure Borg to backup:
-- `/path/to/forgejo/data/` - All persistent data
-- `/path/to/forgejo/.env` - Configuration with secrets
-
-See `VOLUMES.md` for detailed comparison and migration guides.
+Backups are handled via Borg, which is configured to backup Docker volumes directly.
 
 ## Deployment Workflow
 
 1. **Prepare Environment**: Create and configure `.env` file with secure credentials
-2. **Choose Volume Strategy**: Named volumes or bind mounts (see above)
-3. **Verify Traefik**: Ensure Traefik network exists and is accessible
-4. **Start Services**: Run `docker compose up -d` (or with `-f docker-compose.bind-mounts.yml`)
-5. **Initial Setup**: Complete Forgejo installation wizard via web interface
-6. **Configure Runner**: Generate token and start runner service
-7. **Configure SSH**: Update SSH client config for convenient Git operations
-8. **Configure Backups**: Add paths to Borg backup configuration
-9. **Test Clone**: Verify both HTTPS and SSH Git operations work correctly
+2. **Verify Traefik**: Ensure Traefik network exists and is accessible
+3. **Start Services**: Run `docker compose up -d forgejo db` (start runner after setup)
+4. **Initial Setup**: Complete Forgejo installation wizard via web interface
+5. **Configure Runner**: Generate token and start runner service
+6. **Configure SSH**: Update SSH client config for convenient Git operations
+7. **Test Clone**: Verify both HTTPS and SSH Git operations work correctly
 
 ## Backup Strategy
 
-### Database Backup
-```bash
-# Create backup
-docker compose exec db pg_dump -U forgejo forgejo > backup.sql
+Backups are automated via Borg, configured to backup the following Docker volumes:
+- `forgejo_data` - All Forgejo repositories and configuration
+- `postgres_data` - Complete PostgreSQL database
+- `runner_data` - Runner configuration and cache
 
-# Automated backup script
+Manual backup commands (if needed):
+```bash
+# Database backup to SQL file
 docker compose exec db pg_dump -U forgejo forgejo | gzip > backup-$(date +%Y%m%d-%H%M%S).sql.gz
-```
 
-### Data Volume Backup
-```bash
-# Stop Forgejo to ensure consistency
-docker compose stop forgejo
-
-# Backup data volume
+# Manual volume backup
 docker run --rm \
-  -v forgejo_forgejo_data:/data \
+  -v forgejo_data:/data \
   -v $(pwd):/backup \
   alpine tar czf /backup/forgejo-data-$(date +%Y%m%d).tar.gz /data
-
-# Restart Forgejo
-docker compose start forgejo
 ```
 
 ## Security Considerations
@@ -353,12 +326,11 @@ If you need to re-register the runner:
 
 ## Important Files
 
-- `docker-compose.yml:1-109`: Complete service definitions with networking, health checks, and runner (named volumes)
-- `docker-compose.bind-mounts.yml`: Alternative configuration using bind mounts (recommended for Borg)
+- `docker-compose.yml:1-109`: Complete service definitions with networking, health checks, and runner
 - `docker-compose.yml:86-108`: Runner service configuration with Docker-in-Docker support
+- `docker-compose.bind-mounts.yml`: Alternative configuration (kept for reference, not used)
 - `.env.example:1-16`: Environment variable template
 - `README.md`: User-facing documentation for setup and maintenance
-- `VOLUMES.md`: Volume strategy comparison and backup documentation
 
 ## Troubleshooting
 
