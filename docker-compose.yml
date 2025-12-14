@@ -54,6 +54,13 @@ services:
       - FORGEJO__server__ROOT_URL=${FORGEJO_ROOT_URL}
       - FORGEJO__server__SSH_DOMAIN=${FORGEJO_DOMAIN}
       - FORGEJO__server__SSH_PORT=${SSH_PORT:-2222}
+      - FORGEJO__mailer__ENABLED=true
+      - FORGEJO__mailer__FROM=${MAIL_FROM}
+      - FORGEJO__mailer__PROTOCOL=smtps
+      - FORGEJO__mailer__SMTP_ADDR=${MAIL_SMTP_ADDR}
+      - FORGEJO__mailer__SMTP_PORT=${MAIL_SMTP_PORT}
+      - FORGEJO__mailer__USER=${MAIL_USER}
+      - FORGEJO__mailer__PASSWD=${MAIL_PASSWD}
     volumes:
       - forgejo_data:/data
       - /etc/timezone:/etc/timezone:ro
@@ -84,7 +91,7 @@ services:
           memory: 512M
 
   runner:
-    image: codeberg.org/forgejo-contrib/forgejo-runner:3.5.1
+    image: data.forgejo.org/forgejo/runner:11
     container_name: forgejo-runner
     restart: unless-stopped
     networks:
